@@ -85,12 +85,7 @@ function uploadReceiptToCloudinary(pdfBuffer, receiptNumber) {
         resolve(result.secure_url);
       }
     );
-
-    const readable = new Readable();
-    readable._read = () => {};
-    readable.push(pdfBuffer);
-    readable.push(null);
-    readable.pipe(stream);
+    Readable.from(pdfBuffer).pipe(stream);
   });
 }
 

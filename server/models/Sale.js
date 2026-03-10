@@ -31,6 +31,5 @@ const saleSchema = new mongoose.Schema(
 );
 
 saleSchema.index({ createdAt: -1 });
-saleSchema.index({ receiptNumber: 1 });
 
 module.exports = mongoose.model('Sale', saleSchema);

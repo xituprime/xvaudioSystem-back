@@ -37,6 +37,13 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+    return res.status(400).json({
+      success: false,
+      message: "El campo del archivo debe llamarse 'image' o 'file'.",
+    });
+  }
+
   if (err.message && err.message.includes('Solo se permiten imágenes')) {
     return res.status(400).json({
       success: false,

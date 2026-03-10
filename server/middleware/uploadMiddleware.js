@@ -1,6 +1,6 @@
 const multer = require('multer');
-const cloudinary = require('../config/cloudinary');
 const { Readable } = require('stream');
+const cloudinary = require('../config/cloudinary');
 
 const storage = multer.memoryStorage();
 const upload = multer({
@@ -14,7 +14,10 @@ const upload = multer({
       cb(new Error('Solo se permiten imágenes (JPEG, PNG, GIF, WebP).'), false);
     }
   },
-}).single('image');
+}).fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'file', maxCount: 1 },
+]);
 
 const uploadImageToCloudinary = (buffer, folder = 'xvaudio/products') => {
   return new Promise((resolve, reject) => {
@@ -29,20 +32,16 @@ const uploadImageToCloudinary = (buffer, folder = 'xvaudio/products') => {
         resolve(result.secure_url);
       }
     );
-
-    const readable = new Readable();
-    readable._read = () => {};
-    readable.push(buffer);
-    readable.push(null);
-    readable.pipe(stream);
+    Readable.from(buffer).pipe(stream);
   });
 };
 
 const handleImageUpload = async (req, res, next) => {
-  if (!req.file) return next();
+  const file = req.files?.image?.[0] || req.files?.file?.[0];
+  if (!file) return next();
 
   try {
-    const imageUrl = await uploadImageToCloudinary(req.file.buffer);
+    const imageUrl = await uploadImageToCloudinary(file.buffer);
     req.body.imageUrl = imageUrl;
   } catch (err) {
     return res.status(500).json({

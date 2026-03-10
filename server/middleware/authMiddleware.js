@@ -13,7 +13,7 @@ const protect = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret-change-in-production');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = await User.findById(decoded.id).select('-password');
 
     if (!req.user) {
@@ -36,7 +36,7 @@ const optionalAuth = async (req, res, next) => {
   }
   if (!token) return next();
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret-change-in-production');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = await User.findById(decoded.id).select('-password');
   } catch {
     // Ignorar token inválido; seguir sin usuario
