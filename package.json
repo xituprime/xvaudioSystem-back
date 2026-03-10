@@ -1,0 +1,10 @@
+{
+  "name": "xvaudioSystem-back",
+  "private": true,
+  "description": "Backend API - Sistema de inventario accesorios de carro",
+  "scripts": {
+    "install": "cd server && npm install",
+    "start": "cd server && npm start",
+    "dev": "cd server && npm run dev"
+  }
+}
