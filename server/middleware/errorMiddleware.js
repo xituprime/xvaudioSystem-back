@@ -40,11 +40,11 @@ const errorHandler = (err, req, res, next) => {
   if (err.code === 'LIMIT_UNEXPECTED_FILE') {
     return res.status(400).json({
       success: false,
-      message: "El campo del archivo debe llamarse 'image' o 'file'.",
+      message: "Use el campo 'images' (varios archivos), o 'image' / 'file' para una sola foto.",
     });
   }
 
-  if (err.message && err.message.includes('Solo se permiten imágenes')) {
+  if (err.message && (err.message.includes('Solo se permiten imágenes') || err.message.includes('JPEG, PNG'))) {
     return res.status(400).json({
       success: false,
       message: err.message,

@@ -32,7 +32,7 @@
 
 - Se usa `cloudinary.uploader.upload_stream()` en uploadMiddleware y en generateReceipt.
 - Se usa **streamifier** para convertir buffer a stream y hacer `.pipe(stream)`.
-- En Mongo se guarda **solo** `result.secure_url` (producto: campo `imageUrl`; venta: campo `receiptUrl`).
+- En Mongo se guarda **solo** `result.secure_url` (producto: array `images` y `imageUrl` espejo de la primera; venta: campo `receiptUrl`).
 - No se guarda base64 en la base de datos.
 
 ## 6. Recibos PDF

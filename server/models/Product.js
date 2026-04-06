@@ -38,6 +38,12 @@ const productSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    /** URLs en Cloudinary (canónico para el API y el front) */
+    images: {
+      type: [String],
+      default: [],
+    },
+    /** Primera imagen; se mantiene sincronizada con images[0] por compatibilidad */
     imageUrl: {
       type: String,
       default: '',
@@ -49,5 +55,16 @@ const productSchema = new mongoose.Schema(
   },
   { versionKey: false }
 );
+
+productSchema.pre('save', function syncImageUrl(next) {
+  if (Array.isArray(this.images) && this.images.length > 0) {
+    this.imageUrl = this.images[0];
+  } else if (this.imageUrl && (!this.images || this.images.length === 0)) {
+    this.images = [this.imageUrl];
+  } else {
+    this.imageUrl = this.images?.[0] || '';
+  }
+  next();
+});
 
 module.exports = mongoose.model('Product', productSchema);

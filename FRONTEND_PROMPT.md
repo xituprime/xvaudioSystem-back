@@ -86,19 +86,16 @@ Base: `/api/products`
   - Misma regla: cliente no ve `purchasePrice`.
 
 - **Crear producto (solo admin):** `POST /api/products`  
-  - Opción A – JSON:  
-    Body: `{ name, description?, category, publicPrice, purchasePrice, stock, brand?, imageUrl? }`  
-    Header: `Content-Type: application/json`  
-  - Opción B – Imagen desde formulario:  
-    `Content-Type: multipart/form-data`, campo de archivo: `image` (JPEG, PNG, GIF, WebP; máx. 5MB). El resto de campos como campos del form. El backend sube la imagen a Cloudinary y guarda solo la URL; no enviar imágenes en base64.
+  - **Recomendado:** `multipart/form-data` sin fijar `Content-Type` manualmente. Campos: `name`, `description`, `category`, `publicPrice`, `purchasePrice`, `stock`, `brand`. Archivos: varios en el campo **`images`** (mismo nombre repetido), o una sola en **`image`** o **`file`**. El backend guarda **`images: string[]`** (URLs Cloudinary). Ver `server/docs/PRODUCT_IMAGES_API.md`.  
+  - JSON (sin archivos): `{ name, description?, category, publicPrice, purchasePrice, stock, brand?, images?: string[] }`.
 
 - **Editar producto (solo admin):** `PUT /api/products/:id`  
-  - Mismo criterio: JSON o multipart con campo `image`. Si envías nueva imagen, se reemplaza la URL en el backend.
+  - Multipart: mismos campos; **`existingImages`**: string JSON con array de URLs a **conservar** (orden final = conservadas + nuevas subidas). Si **no** envías `existingImages`, se mantienen las fotos actuales y se **añaden** las nuevas. Archivos nuevos en **`images`** (o `image` / `file`). Detalle en `server/docs/PRODUCT_IMAGES_API.md`.
 
 - **Eliminar producto (solo admin):** `DELETE /api/products/:id`
 
 **Modelo Product (lo que puede devolver el backend):**
-- `_id`, `name`, `description`, `category`, `publicPrice`, `purchasePrice` (solo si es admin), `stock`, `brand`, `imageUrl`, `createdAt`
+- `_id`, `name`, `description`, `category`, `publicPrice`, `purchasePrice` (solo si es admin), `stock`, `brand`, **`images`** (array de URLs), `imageUrl` (primera URL, compat), `createdAt`
 - `category`: uno de: "Bocinas", "Alarmas", "Estéreos", "Cámaras de reversa", "Otros"
 
 ---
