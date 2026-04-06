@@ -24,6 +24,8 @@ const saleSchema = new mongoose.Schema(
     totalProfit: { type: Number, required: true },
     receiptNumber: { type: String, required: true, unique: true },
     receiptUrl: { type: String, default: '' },
+    customerName: { type: String, trim: true, default: '' },
+    quoteId: { type: mongoose.Schema.Types.ObjectId, ref: 'Quote', default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     createdAt: { type: Date, default: Date.now },
   },

@@ -26,6 +26,10 @@ const userSchema = new mongoose.Schema(
       enum: ['admin', 'client'],
       default: 'client',
     },
+    phone: { type: String, trim: true, default: '' },
+    address: { type: String, trim: true, default: '' },
+    /** Si es false, el login se rechaza hasta verificar correo. undefined = usuarios antiguos (válido). */
+    emailVerified: { type: Boolean },
     createdAt: {
       type: Date,
       default: Date.now,

@@ -1,27 +1,100 @@
+const mongoose = require('mongoose');
 const Sale = require('../models/Sale');
 const Product = require('../models/Product');
 const { generateAndUploadReceipt } = require('../utils/generateReceipt');
+const { getZonedDayRange } = require('../utils/reportDates');
 
 const getNextReceiptNumber = async () => {
   const count = await Sale.countDocuments();
   return `REC-${String(count + 1).padStart(6, '0')}`;
 };
 
+function normalizeRequestedItems(body) {
+  const raw = body.items ?? body.products;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  return raw.map((i) => ({
+    productId: i.productId ?? i.product_id,
+    quantity: Number(i.quantity ?? i.qty) || 0,
+  }));
+}
+
+function resolveCustomerName(body) {
+  const b = body || {};
+  return (
+    [b.customerName, b.buyerName, b.clientName, b.nombreCliente].find(
+      (x) => x !== undefined && x !== null && String(x).trim() !== ''
+    ) || ''
+  );
+}
+
+function buildDayReportPayload({ sales, totalAmount, totalProfit, timezone, label }) {
+  const count = sales.length;
+  const summary = {
+    totalAmount,
+    totalProfit,
+    totalSales: totalAmount,
+    sales: count,
+    total: totalAmount,
+    totalVentas: totalAmount,
+    ventasHoy: count,
+    ganancia: totalProfit,
+    gananciaDia: totalProfit,
+    totalProfit,
+    gananciaTotal: totalProfit,
+  };
+  return {
+    success: true,
+    count,
+    summary,
+    data: sales,
+    report: summary,
+    dia: summary,
+    ventas: { count, total: totalAmount, profit: totalProfit },
+    hoy: summary,
+    meta: { timezone, dayLabel: label },
+  };
+}
+
+function buildProfitsPayload({ totalAmount, totalProfit }) {
+  const summary = {
+    totalAmount,
+    totalProfit,
+    totalSales: totalAmount,
+    ganancia: totalProfit,
+    gananciaTotal: totalProfit,
+    gananciaDia: totalProfit,
+    totalProfit,
+  };
+  return {
+    success: true,
+    data: summary,
+    summary,
+    report: summary,
+  };
+}
+
 const createSale = async (req, res, next) => {
   try {
-    const { products: requestedItems } = req.body;
-
-    if (!requestedItems?.length) {
+    const requestedItems = normalizeRequestedItems(req.body);
+    if (!requestedItems) {
       return res.status(400).json({
         success: false,
-        message: 'Debe incluir al menos un producto con productId y quantity.',
+        message: 'Debe incluir al menos un producto (items o products con productId y quantity).',
       });
     }
 
-    const productIds = requestedItems.map((i) => i.productId);
-    const products = await Product.find({ _id: { $in: productIds } });
+    const productIds = requestedItems.map((i) => i.productId).filter(Boolean);
+    if (productIds.length !== requestedItems.length) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cada ítem debe incluir productId (o product_id).',
+      });
+    }
 
-    if (products.length !== productIds.length) {
+    const uniqueIds = [...new Set(productIds.map((id) => String(id)))];
+    const products = await Product.find({ _id: { $in: uniqueIds } });
+
+    if (products.length !== uniqueIds.length) {
       return res.status(400).json({
         success: false,
         message: 'Uno o más productos no existen.',
@@ -85,7 +158,14 @@ const createSale = async (req, res, next) => {
     }
 
     const adminName = req.user?.name || 'Admin';
+    const customerName = String(resolveCustomerName(req.body)).trim();
     const date = new Date();
+
+    const quoteRaw = req.body.quoteId ?? req.body.quote_id;
+    let quoteId = null;
+    if (quoteRaw && mongoose.Types.ObjectId.isValid(String(quoteRaw))) {
+      quoteId = new mongoose.Types.ObjectId(String(quoteRaw));
+    }
 
     let receiptUrl = '';
     try {
@@ -93,6 +173,7 @@ const createSale = async (req, res, next) => {
         receiptNumber,
         date,
         adminName,
+        customerName,
         items: saleItems.map((i) => ({
           name: i.name,
           quantity: i.quantity,
@@ -117,6 +198,8 @@ const createSale = async (req, res, next) => {
       totalProfit,
       receiptNumber,
       receiptUrl,
+      customerName,
+      quoteId,
       createdBy: req.user._id,
     });
 
@@ -134,13 +217,10 @@ const createSale = async (req, res, next) => {
 
 const getSalesToday = async (req, res, next) => {
   try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const { start, end, timezone, label } = getZonedDayRange();
 
     const sales = await Sale.find({
-      createdAt: { $gte: today, $lt: tomorrow },
+      createdAt: { $gte: start, $lt: end },
     })
       .populate('createdBy', 'name email')
       .sort({ createdAt: -1 });
@@ -148,12 +228,7 @@ const getSalesToday = async (req, res, next) => {
     const totalAmount = sales.reduce((sum, s) => sum + s.totalAmount, 0);
     const totalProfit = sales.reduce((sum, s) => sum + s.totalProfit, 0);
 
-    res.status(200).json({
-      success: true,
-      count: sales.length,
-      summary: { totalAmount, totalProfit },
-      data: sales,
-    });
+    res.status(200).json(buildDayReportPayload({ sales, totalAmount, totalProfit, timezone, label }));
   } catch (error) {
     next(error);
   }
@@ -191,15 +266,11 @@ const getTotalProfits = async (req, res, next) => {
       { $group: { _id: null, totalAmount: { $sum: '$totalAmount' }, totalProfit: { $sum: '$totalProfit' } } },
     ]);
 
-    const summary = result[0] || { totalAmount: 0, totalProfit: 0 };
+    const row = result[0] || { totalAmount: 0, totalProfit: 0 };
+    const totalAmount = row.totalAmount || 0;
+    const totalProfit = row.totalProfit || 0;
 
-    res.status(200).json({
-      success: true,
-      data: {
-        totalAmount: summary.totalAmount,
-        totalProfit: summary.totalProfit,
-      },
-    });
+    res.status(200).json(buildProfitsPayload({ totalAmount, totalProfit }));
   } catch (error) {
     next(error);
   }

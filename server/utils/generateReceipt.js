@@ -10,12 +10,21 @@ const BUSINESS_NAME = process.env.BUSINESS_NAME || 'XV Audio';
  * @param {string} options.receiptNumber
  * @param {Date} options.date
  * @param {string} options.adminName
+ * @param {string} [options.customerName]
  * @param {Array<{ name: string, quantity: number, publicPrice: number, subtotal: number }>} options.items
  * @param {number} options.totalAmount
  * @param {number} options.totalProfit
  * @returns {Promise<Buffer>}
  */
-function generateReceiptBuffer({ receiptNumber, date, adminName, items, totalAmount, totalProfit }) {
+function generateReceiptBuffer({
+  receiptNumber,
+  date,
+  adminName,
+  customerName,
+  items,
+  totalAmount,
+  totalProfit,
+}) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50 });
     const chunks = [];
@@ -33,6 +42,9 @@ function generateReceiptBuffer({ receiptNumber, date, adminName, items, totalAmo
     doc.text(`Nº Recibo: ${receiptNumber}`);
     doc.text(`Fecha: ${date.toLocaleString('es-GT')}`);
     doc.text(`Atendido por: ${adminName}`);
+    if (customerName) {
+      doc.text(`Cliente: ${customerName}`);
+    }
     doc.moveDown(1);
 
     doc.text('Producto', 50, doc.y);
